@@ -11,6 +11,8 @@ import { statusSegment } from './status.js';
 import { prSegment } from './pr.js';
 import { agentSegment } from './agent.js';
 import { effortSegment } from './effort.js';
+import { promptCacheSegment } from './prompt-cache.js';
+import { fastModeSegment } from './fast-mode.js';
 
 const ALL_SEGMENTS: Segment[] = [
   modelSegment,
@@ -25,6 +27,8 @@ const ALL_SEGMENTS: Segment[] = [
   prSegment,
   agentSegment,
   effortSegment,
+  promptCacheSegment,
+  fastModeSegment,
 ];
 
 const SEGMENT_MAP = new Map<string, Segment>(

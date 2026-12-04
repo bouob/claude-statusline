@@ -9,8 +9,8 @@ export const DEFAULT_CONFIG: StatuslineConfig = {
   colors: {},
   layout: {
     lines: 2,
-    line1: ['model', 'effort', 'agent', 'project', 'git', 'pr', 'worktree', 'promotion'],
-    line2: ['context-bar', 'session', 'rate-limit', 'status'],
+    line1: ['model', 'effort', 'fast', 'agent', 'project', 'git', 'pr', 'worktree', 'promotion'],
+    line2: ['context-bar', 'session', 'prompt-cache', 'rate-limit', 'status'],
   },
   segments: {
     'context-bar': { enabled: true, width: 20, showPercentage: true },
@@ -22,6 +22,8 @@ export const DEFAULT_CONFIG: StatuslineConfig = {
     pr: { enabled: true },
     agent: { enabled: true },
     effort: { enabled: true, showThinking: true },
+    fast: { enabled: true },
+    'prompt-cache': { enabled: true, showHitRatio: true, showExpiry: true },
     'rate-limit': {
       enabled: true,
       cacheSeconds: 60,

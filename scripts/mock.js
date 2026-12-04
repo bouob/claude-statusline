@@ -91,6 +91,48 @@ const scenarios = [
       pr: { number: 7, url: 'https://github.com/bouob/claude-statusline/pull/7', review_state: 'draft' },
     },
   },
+  {
+    label: 'No five-hour window (verified Ultra) - 7d only',
+    pct: 30, remaining: 70, exceeds: false,
+    extra: {
+      version: '2.1.336',
+      rate_limits: { seven_day: { used_percentage: 41, resets_at: Math.floor(Date.now() / 1000) + 3 * 86400 } },
+    },
+  },
+  {
+    label: 'Fast mode + prompt cache warm (1h TTL, 42m left)',
+    pct: 30, remaining: 70, exceeds: false,
+    extra: {
+      version: '2.1.336',
+      fast_mode: true,
+      prompt_cache: {
+        warm: true, caching_observed: true, ttl: '1h',
+        expires_at: Math.floor(Date.now() / 1000) + 42 * 60, hit_ratio: 0.91, recache_tokens_if_cold: 45000,
+      },
+    },
+  },
+  {
+    label: 'Prompt cache about to expire (3m left)',
+    pct: 30, remaining: 70, exceeds: false,
+    extra: {
+      version: '2.1.336',
+      prompt_cache: {
+        warm: true, caching_observed: true, ttl: '5m',
+        expires_at: Math.floor(Date.now() / 1000) + 180, hit_ratio: 0.87, recache_tokens_if_cold: 45000,
+      },
+    },
+  },
+  {
+    label: 'Prompt cache cold',
+    pct: 30, remaining: 70, exceeds: false,
+    extra: {
+      version: '2.1.336',
+      prompt_cache: {
+        warm: false, caching_observed: true, ttl: '5m',
+        expires_at: null, hit_ratio: 0.62, recache_tokens_if_cold: 128000,
+      },
+    },
+  },
 ];
 
 for (const s of scenarios) {

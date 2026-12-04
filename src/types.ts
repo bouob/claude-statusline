@@ -23,10 +23,30 @@ export interface StatusData {
   thinking?: { enabled: boolean };
   agent?: { name: string };
   pr?: { number: number; url?: string; reviewState?: string };
+  fastMode?: boolean;
+  promptCache?: PromptCache;
+  // Each window may be absent on its own: verified Ultra accounts have no
+  // five-hour window, and Claude Code drops a window once it resets.
   rateLimits?: {
-    fiveHour: { usedPercentage: number; resetsAt: string | null };
-    sevenDay: { usedPercentage: number; resetsAt: string | null };
+    fiveHour?: RateLimitWindow;
+    sevenDay?: RateLimitWindow;
   };
+}
+
+export interface PromptCache {
+  warm: boolean;
+  cachingObserved: boolean;
+  /** Epoch seconds; null when the last response reported no cache tokens */
+  expiresAt: number | null;
+  /** 0..1; null while no input tokens were counted */
+  hitRatio: number | null;
+  recacheTokensIfCold: number | null;
+}
+
+export interface RateLimitWindow {
+  usedPercentage: number;
+  /** Epoch seconds (stdin) or ISO string (OAuth usage endpoint) */
+  resetsAt: string | number | null;
 }
 
 export type VisualMode = 'normal' | 'warning' | 'critical' | 'rainbow';

@@ -5,20 +5,16 @@ import { execFileSync } from 'node:child_process';
 import type { Segment, SegmentContext } from './base.js';
 import { resolveColor } from './base.js';
 import { STATUS_CACHE_FILE, STATUS_TARGETS } from './status.js';
-import type { SegmentOutput, RGB } from '../types.js';
+import type { SegmentOutput, RGB, StatusData, RateLimitWindow } from '../types.js';
 import { fg, reset, colorize } from '../color/ansi.js';
 import { rainbowGradient } from '../color/gradient.js';
 import { getBarChars } from '../core/bar-chars.js';
 import type { BarStyle } from '../config/types.js';
 
-interface RateLimitData {
-  fiveHour: number;
-  sevenDay: number;
-  fiveHourReset: string | number | null;
-  sevenDayReset: string | number | null;
-}
+type RateLimitData = NonNullable<StatusData['rateLimits']>;
 
-const CACHE_FILE = join(tmpdir(), 'claude-statusline-ratelimit.json');
+// v2: windows became optional; a new name keeps old-shape caches from being read.
+const CACHE_FILE = join(tmpdir(), 'claude-statusline-ratelimit-v2.json');
 
 function hasActiveStatusIssues(ctx: SegmentContext): boolean {
   try {
@@ -97,16 +93,25 @@ function fetchUsage(token: string): RateLimitData | null {
     });
 
     const data = JSON.parse(result);
-    if (data.error || !data.five_hour) return null;
-    return {
-      fiveHour: Number(data.five_hour?.utilization ?? 0),
-      sevenDay: Number(data.seven_day?.utilization ?? 0),
-      fiveHourReset: data.five_hour?.resets_at ?? null,
-      sevenDayReset: data.seven_day?.resets_at ?? null,
-    };
+    if (data.error) return null;
+    const fiveHour = usageWindow(data.five_hour);
+    const sevenDay = usageWindow(data.seven_day);
+    if (!fiveHour && !sevenDay) return null;
+    return { fiveHour, sevenDay };
   } catch {
     return null;
   }
+}
+
+function usageWindow(w: { utilization?: unknown; resets_at?: unknown } | null | undefined): RateLimitWindow | undefined {
+  if (!w || w.utilization == null) return undefined;
+  const pct = Number(w.utilization);
+  if (!Number.isFinite(pct)) return undefined;
+  const reset = w.resets_at;
+  return {
+    usedPercentage: pct,
+    resetsAt: typeof reset === 'number' || typeof reset === 'string' ? reset : null,
+  };
 }
 
 function getRateLimitData(ttlMs: number): RateLimitData | null {
@@ -208,23 +213,12 @@ function renderWindow(
   return { text, width };
 }
 
-function fromStdin(ctx: SegmentContext): RateLimitData | null {
-  const rl = ctx.data.rateLimits;
-  if (!rl) return null;
-  return {
-    fiveHour: rl.fiveHour.usedPercentage,
-    sevenDay: rl.sevenDay.usedPercentage,
-    fiveHourReset: rl.fiveHour.resetsAt,
-    sevenDayReset: rl.sevenDay.resetsAt,
-  };
-}
-
 export const rateLimitSegment: Segment = {
   name: 'rate-limit',
   render(ctx: SegmentContext): SegmentOutput | null {
     const rlConfig = ctx.config.segments['rate-limit'];
     const cacheTtlMs = (rlConfig?.cacheSeconds ?? 60) * 1000;
-    const data = fromStdin(ctx) ?? getRateLimitData(cacheTtlMs);
+    const data = ctx.data.rateLimits ?? getRateLimitData(cacheTtlMs);
     if (!data) return null;
 
     const compact = hasActiveStatusIssues(ctx);
@@ -235,16 +229,16 @@ export const rateLimitSegment: Segment = {
     const showSeven = rlConfig?.showSevenDay ?? true;
     const useRainbow = rlConfig?.rainbow ?? false;
 
-    if (!showFive && !showSeven) return null;
-
-    const parts: { text: string; width: number }[] = [];
-
-    if (showFive) {
-      parts.push(renderWindow('5h', data.fiveHour, data.fiveHourReset, barWidth, showBar, showReset, useRainbow, ctx));
-    }
-    if (showSeven) {
-      parts.push(renderWindow('7d', data.sevenDay, data.sevenDayReset, barWidth, showBar, showReset, useRainbow, ctx));
-    }
+    // Only windows the account actually has are drawn, so plans without a
+    // five-hour limit show 7d alone instead of a misleading "5h: 0%".
+    const windows: [string, RateLimitWindow | undefined][] = [
+      ['5h', showFive ? data.fiveHour : undefined],
+      ['7d', showSeven ? data.sevenDay : undefined],
+    ];
+    const parts = windows
+      .filter((w): w is [string, RateLimitWindow] => w[1] !== undefined)
+      .map(([label, w]) => renderWindow(label, w.usedPercentage, w.resetsAt, barWidth, showBar, showReset, useRainbow, ctx));
+    if (parts.length === 0) return null;
 
     const text = parts.map((p) => p.text).join('  ');
     const width = parts.reduce((sum, p) => sum + p.width, 0) + (parts.length - 1) * 2;

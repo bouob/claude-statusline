@@ -11,7 +11,7 @@
 - **速率限制監控** — 5 小時 / 7 天配額用量，含 mini 進度條與重置倒數（Claude Code 2.1.80+ 原生 stdin，舊版 OAuth 降級）
 - **條件式彩虹** — 進度條在高 context 使用率時自動切換為彩虹漸層
 - **10 種主題** — default、rainbow、nord、catppuccin、dracula、gruvbox、tokyo-night、solarized、one-dark、monokai
-- **12 個段落** — 模型、context 進度條、session（時長 + 費用）、git、專案、worktree、速率限制、promotion、status、PR 審查狀態、agent、effort
+- **14 個段落** — 模型、context 進度條、session（時長 + 費用）、git、專案、worktree、速率限制、promotion、status、PR 審查狀態、agent、effort、fast mode、prompt cache
 - **4 種進度條樣式** — 方塊 `████░░░░`、圓點 `●●●●○○○○`、細線 `━━━━┅┅┅┅`、點陣 `⣿⣿⣿⣿⠀⠀⠀⠀`
 - **5 種分隔符** — powerline、rounded、slash、minimal、none
 - **18 個自訂顏色** — 以 hex 值覆寫任意色彩
@@ -154,8 +154,8 @@ node scripts/setup.js
   "colors": {},
   "layout": {
     "lines": 2,
-    "line1": ["model", "effort", "agent", "project", "git", "pr", "worktree", "promotion"],
-    "line2": ["context-bar", "session", "rate-limit", "status"]
+    "line1": ["model", "effort", "fast", "agent", "project", "git", "pr", "worktree", "promotion"],
+    "line2": ["context-bar", "session", "prompt-cache", "rate-limit", "status"]
   },
   "segments": {
     "context-bar": { "enabled": true, "width": 20, "showPercentage": true },
@@ -167,6 +167,8 @@ node scripts/setup.js
     "pr": { "enabled": true },
     "agent": { "enabled": true },
     "effort": { "enabled": true, "showThinking": true },
+    "fast": { "enabled": true },
+    "prompt-cache": { "enabled": true, "showHitRatio": true, "showExpiry": true },
     "rate-limit": {
       "enabled": true,
       "cacheSeconds": 60,
@@ -239,14 +241,16 @@ node scripts/setup.js
 | `git` | 分支名 + dirty 狀態（在該 session 的 `current_dir` 下執行） |
 | `project` | 專案資料夾名稱 |
 | `worktree` | Worktree 標籤（`git_worktree` / 頂層 `worktree` 欄位，路徑分歧為降級判斷） |
-| `rate-limit` | 5h/7d 配額用量 + mini 進度條 + 重置倒數（原生 stdin，OAuth 降級） |
+| `rate-limit` | 5h/7d 配額用量 + mini 進度條 + 重置倒數（原生 stdin，OAuth 降級）。只畫方案實際有的窗口，已驗證的 Ultra 帳號沒有 5 小時上限，只顯示 7d |
 | `promotion` | 限時促銷標籤（未啟用時自動隱藏） |
 | `status` | Claude 服務狀態指示器（快取） |
 | `pr` | PR 編號 + 審查狀態（approved ✓ / changes requested ✗ / pending ○ / draft ◌） |
 | `agent` | `--agent` session 顯示 agent 名稱 |
 | `effort` | Reasoning effort 等級，extended thinking 開啟時附 ✦ 標記 |
+| `fast` | fast mode 開啟時顯示 `fast` |
+| `prompt-cache` | 快取命中率 + 快取剩多久過期；過期後顯示 `cold` 與下一次請求要重寫的 token 數 |
 
-> `pr`、`agent`、`effort` 需要較新版 Claude Code（約 v2.1.200+）。舊版沒有這些 stdin 欄位，段落會自動隱藏。
+> `pr`、`agent`、`effort` 需要較新版 Claude Code（約 v2.1.200+）；`prompt-cache` 需要 v2.1.251+，且第一次 API 回應後才出現。舊版沒有這些 stdin 欄位，段落會自動隱藏。
 >
 > `git` 段落反映各 session 自己的 `current_dir`，因此不同目錄或 worktree 的並行 session 會各自顯示正確分支。若兩個 session 共用同一目錄，該目錄仍只有一個 HEAD — 想讓每個 session 有自己的分支請使用 worktree。
 

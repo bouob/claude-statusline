@@ -35,20 +35,47 @@ function parseInput(raw) {
         url: typeof d.pr.url === "string" ? d.pr.url : void 0,
         reviewState: typeof d.pr.review_state === "string" ? d.pr.review_state : void 0
       } : void 0,
-      rateLimits: d.rate_limits?.five_hour || d.rate_limits?.seven_day ? {
-        fiveHour: {
-          usedPercentage: Number(d.rate_limits?.five_hour?.used_percentage ?? 0),
-          resetsAt: d.rate_limits?.five_hour?.resets_at ?? null
-        },
-        sevenDay: {
-          usedPercentage: Number(d.rate_limits?.seven_day?.used_percentage ?? 0),
-          resetsAt: d.rate_limits?.seven_day?.resets_at ?? null
-        }
-      } : void 0
+      fastMode: typeof d.fast_mode === "boolean" ? d.fast_mode : void 0,
+      promptCache: parsePromptCache(d.prompt_cache),
+      rateLimits: parseRateLimits(d.rate_limits)
     };
   } catch {
     return null;
   }
+}
+function numOrNull(v) {
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+function parsePromptCache(pc) {
+  if (!pc || typeof pc !== "object") return void 0;
+  const p = pc;
+  return {
+    warm: p.warm === true,
+    cachingObserved: p.caching_observed === true,
+    expiresAt: numOrNull(p.expires_at),
+    hitRatio: numOrNull(p.hit_ratio),
+    recacheTokensIfCold: numOrNull(p.recache_tokens_if_cold)
+  };
+}
+function parseWindow(w) {
+  if (!w || typeof w !== "object") return void 0;
+  const win = w;
+  if (win.used_percentage == null) return void 0;
+  const pct = Number(win.used_percentage);
+  if (!Number.isFinite(pct)) return void 0;
+  const reset2 = win.resets_at;
+  return {
+    usedPercentage: pct,
+    resetsAt: typeof reset2 === "number" || typeof reset2 === "string" ? reset2 : null
+  };
+}
+function parseRateLimits(rl) {
+  if (!rl || typeof rl !== "object") return void 0;
+  const r = rl;
+  const fiveHour = parseWindow(r.five_hour);
+  const sevenDay = parseWindow(r.seven_day);
+  if (!fiveHour && !sevenDay) return void 0;
+  return { fiveHour, sevenDay };
 }
 
 // src/core/engine.ts
@@ -476,7 +503,7 @@ var statusSegment = {
 };
 
 // src/segments/rate-limit.ts
-var CACHE_FILE2 = join2(tmpdir2(), "claude-statusline-ratelimit.json");
+var CACHE_FILE2 = join2(tmpdir2(), "claude-statusline-ratelimit-v2.json");
 function hasActiveStatusIssues(ctx) {
   try {
     const stat = statSync2(STATUS_CACHE_FILE);
@@ -550,16 +577,24 @@ function fetchUsage(token) {
       stdio: ["pipe", "pipe", "pipe"]
     });
     const data = JSON.parse(result);
-    if (data.error || !data.five_hour) return null;
-    return {
-      fiveHour: Number(data.five_hour?.utilization ?? 0),
-      sevenDay: Number(data.seven_day?.utilization ?? 0),
-      fiveHourReset: data.five_hour?.resets_at ?? null,
-      sevenDayReset: data.seven_day?.resets_at ?? null
-    };
+    if (data.error) return null;
+    const fiveHour = usageWindow(data.five_hour);
+    const sevenDay = usageWindow(data.seven_day);
+    if (!fiveHour && !sevenDay) return null;
+    return { fiveHour, sevenDay };
   } catch {
     return null;
   }
+}
+function usageWindow(w) {
+  if (!w || w.utilization == null) return void 0;
+  const pct = Number(w.utilization);
+  if (!Number.isFinite(pct)) return void 0;
+  const reset2 = w.resets_at;
+  return {
+    usedPercentage: pct,
+    resetsAt: typeof reset2 === "number" || typeof reset2 === "string" ? reset2 : null
+  };
 }
 function getRateLimitData(ttlMs) {
   const cached = readCache2(ttlMs);
@@ -633,22 +668,12 @@ function renderWindow(label, pct, resetAt, barWidth, showBar, showReset, useRain
   }
   return { text, width };
 }
-function fromStdin(ctx) {
-  const rl = ctx.data.rateLimits;
-  if (!rl) return null;
-  return {
-    fiveHour: rl.fiveHour.usedPercentage,
-    sevenDay: rl.sevenDay.usedPercentage,
-    fiveHourReset: rl.fiveHour.resetsAt,
-    sevenDayReset: rl.sevenDay.resetsAt
-  };
-}
 var rateLimitSegment = {
   name: "rate-limit",
   render(ctx) {
     const rlConfig = ctx.config.segments["rate-limit"];
     const cacheTtlMs = (rlConfig?.cacheSeconds ?? 60) * 1e3;
-    const data = fromStdin(ctx) ?? getRateLimitData(cacheTtlMs);
+    const data = ctx.data.rateLimits ?? getRateLimitData(cacheTtlMs);
     if (!data) return null;
     const compact = hasActiveStatusIssues(ctx);
     const barWidth = rlConfig?.barWidth ?? 8;
@@ -657,14 +682,12 @@ var rateLimitSegment = {
     const showFive = rlConfig?.showFiveHour ?? true;
     const showSeven = rlConfig?.showSevenDay ?? true;
     const useRainbow = rlConfig?.rainbow ?? false;
-    if (!showFive && !showSeven) return null;
-    const parts = [];
-    if (showFive) {
-      parts.push(renderWindow("5h", data.fiveHour, data.fiveHourReset, barWidth, showBar, showReset, useRainbow, ctx));
-    }
-    if (showSeven) {
-      parts.push(renderWindow("7d", data.sevenDay, data.sevenDayReset, barWidth, showBar, showReset, useRainbow, ctx));
-    }
+    const windows = [
+      ["5h", showFive ? data.fiveHour : void 0],
+      ["7d", showSeven ? data.sevenDay : void 0]
+    ];
+    const parts = windows.filter((w) => w[1] !== void 0).map(([label, w]) => renderWindow(label, w.usedPercentage, w.resetsAt, barWidth, showBar, showReset, useRainbow, ctx));
+    if (parts.length === 0) return null;
     const text = parts.map((p) => p.text).join("  ");
     const width = parts.reduce((sum, p) => sum + p.width, 0) + (parts.length - 1) * 2;
     return { text, width };
@@ -797,6 +820,59 @@ var effortSegment = {
   }
 };
 
+// src/segments/prompt-cache.ts
+var EXPIRY_WARN_SECONDS = 5 * 60;
+function formatRemaining(seconds) {
+  const min = Math.floor(seconds / 60);
+  if (min >= 60) return `${Math.floor(min / 60)}h${min % 60}m`;
+  if (min > 0) return `${min}m`;
+  return `${Math.max(0, Math.floor(seconds))}s`;
+}
+function formatTokens(n) {
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
+  if (n >= 1e3) return `${Math.round(n / 1e3)}k`;
+  return String(n);
+}
+function piece(raw, color, ctx) {
+  return { text: colorize(raw, color, ctx.colorDepth), width: raw.length };
+}
+var promptCacheSegment = {
+  name: "prompt-cache",
+  render(ctx) {
+    const pc = ctx.data.promptCache;
+    if (!pc || !pc.cachingObserved) return null;
+    const cfg = ctx.config.segments["prompt-cache"];
+    const showHitRatio = cfg?.showHitRatio ?? true;
+    const showExpiry = cfg?.showExpiry ?? true;
+    const parts = [piece("cache", ctx.theme.dimmed, ctx)];
+    if (showHitRatio && pc.hitRatio !== null) {
+      parts.push(piece(`${Math.round(pc.hitRatio * 100)}%`, ctx.theme.secondary, ctx));
+    }
+    const left = pc.expiresAt !== null ? pc.expiresAt - Date.now() / 1e3 : null;
+    if (!pc.warm || left === null || left <= 0) {
+      const cost = pc.recacheTokensIfCold !== null ? ` ${formatTokens(pc.recacheTokensIfCold)}` : "";
+      parts.push(piece(`cold${cost}`, ctx.theme.warning, ctx));
+    } else if (showExpiry) {
+      const color = left < EXPIRY_WARN_SECONDS ? ctx.theme.warning : ctx.theme.primary;
+      parts.push(piece(formatRemaining(left), color, ctx));
+    }
+    return {
+      text: parts.map((p) => p.text).join(" "),
+      width: parts.reduce((sum, p) => sum + p.width, 0) + parts.length - 1
+    };
+  }
+};
+
+// src/segments/fast-mode.ts
+var fastModeSegment = {
+  name: "fast",
+  render(ctx) {
+    if (!ctx.data.fastMode) return null;
+    const raw = "fast";
+    return { text: colorize(raw, COLORS.orange, ctx.colorDepth), width: raw.length };
+  }
+};
+
 // src/segments/registry.ts
 var ALL_SEGMENTS = [
   modelSegment,
@@ -810,7 +886,9 @@ var ALL_SEGMENTS = [
   statusSegment,
   prSegment,
   agentSegment,
-  effortSegment
+  effortSegment,
+  promptCacheSegment,
+  fastModeSegment
 ];
 var SEGMENT_MAP = new Map(
   ALL_SEGMENTS.map((s) => [s.name, s])
@@ -870,7 +948,9 @@ var SEGMENT_PRIORITY = {
   "worktree": 8,
   "effort": 9,
   "pr": 10,
-  "agent": 11
+  "agent": 11,
+  "fast": 12,
+  "prompt-cache": 13
 };
 function fitToWidth(segments, maxWidth, sepWidth) {
   if (maxWidth <= 0) return segments;
@@ -931,8 +1011,8 @@ var DEFAULT_CONFIG = {
   colors: {},
   layout: {
     lines: 2,
-    line1: ["model", "effort", "agent", "project", "git", "pr", "worktree", "promotion"],
-    line2: ["context-bar", "session", "rate-limit", "status"]
+    line1: ["model", "effort", "fast", "agent", "project", "git", "pr", "worktree", "promotion"],
+    line2: ["context-bar", "session", "prompt-cache", "rate-limit", "status"]
   },
   segments: {
     "context-bar": { enabled: true, width: 20, showPercentage: true },
@@ -944,6 +1024,8 @@ var DEFAULT_CONFIG = {
     pr: { enabled: true },
     agent: { enabled: true },
     effort: { enabled: true, showThinking: true },
+    fast: { enabled: true },
+    "prompt-cache": { enabled: true, showHitRatio: true, showExpiry: true },
     "rate-limit": {
       enabled: true,
       cacheSeconds: 60,
