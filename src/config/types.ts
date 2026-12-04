@@ -52,6 +52,8 @@ export interface StatuslineConfig {
     pr: { enabled: boolean };
     agent: { enabled: boolean };
     effort: { enabled: boolean; showThinking: boolean };
+    fast: { enabled: boolean };
+    'prompt-cache': { enabled: boolean; showHitRatio: boolean; showExpiry: boolean };
     'rate-limit': {
       enabled: boolean;
       cacheSeconds: number;

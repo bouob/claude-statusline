@@ -11,7 +11,7 @@ Zero-dependency statusline for [Claude Code](https://code.claude.com/) with cond
 - **Rate Limit Monitoring** — 5-hour and 7-day quota usage with mini progress bars and reset countdown (native stdin on Claude Code 2.1.80+, OAuth fallback for older versions)
 - **Conditional Rainbow** — Progress bar automatically shifts to rainbow gradient at high context usage
 - **10 Themes** — default, rainbow, nord, catppuccin, dracula, gruvbox, tokyo-night, solarized, one-dark, monokai
-- **12 Segments** — model, context bar, session (duration + cost), git, project, worktree, rate limit, promotion, status, PR review state, agent, effort
+- **14 Segments** — model, context bar, session (duration + cost), git, project, worktree, rate limit, promotion, status, PR review state, agent, effort, fast mode, prompt cache
 - **4 Bar Styles** — block `████░░░░`, dot `●●●●○○○○`, line `━━━━┅┅┅┅`, braille `⣿⣿⣿⣿⠀⠀⠀⠀`
 - **5 Separators** — powerline, rounded, slash, minimal, none
 - **18 Custom Colors** — Override any color with hex values
@@ -154,8 +154,8 @@ Only include the fields you want to override — everything else uses theme defa
   "colors": {},
   "layout": {
     "lines": 2,
-    "line1": ["model", "effort", "agent", "project", "git", "pr", "worktree", "promotion"],
-    "line2": ["context-bar", "session", "rate-limit", "status"]
+    "line1": ["model", "effort", "fast", "agent", "project", "git", "pr", "worktree", "promotion"],
+    "line2": ["context-bar", "session", "prompt-cache", "rate-limit", "status"]
   },
   "segments": {
     "context-bar": { "enabled": true, "width": 20, "showPercentage": true },
@@ -167,6 +167,8 @@ Only include the fields you want to override — everything else uses theme defa
     "pr": { "enabled": true },
     "agent": { "enabled": true },
     "effort": { "enabled": true, "showThinking": true },
+    "fast": { "enabled": true },
+    "prompt-cache": { "enabled": true, "showHitRatio": true, "showExpiry": true },
     "rate-limit": {
       "enabled": true,
       "cacheSeconds": 60,
@@ -239,14 +241,16 @@ Priority: `colors` field > theme definition > defaults.
 | `git` | Branch name + dirty status (runs in the session's `current_dir`) |
 | `project` | Project folder name |
 | `worktree` | Worktree label (`git_worktree` / top-level `worktree` field, path-divergence fallback) |
-| `rate-limit` | 5h/7d quota usage + mini progress bar + reset countdown (native stdin, OAuth fallback) |
+| `rate-limit` | 5h/7d quota usage + mini progress bar + reset countdown (native stdin, OAuth fallback). Only windows your plan has are drawn — verified Ultra accounts, which have no 5-hour limit, show 7d alone |
 | `promotion` | Time-limited promotion label (auto-hidden when inactive) |
 | `status` | Claude service status indicator (cached) |
 | `pr` | PR number + review state (approved ✓ / changes requested ✗ / pending ○ / draft ◌) |
 | `agent` | Agent name during `--agent` sessions |
 | `effort` | Reasoning effort level, with ✦ marker when extended thinking is on |
+| `fast` | `fast` marker while fast mode is on |
+| `prompt-cache` | Cache hit ratio + time until the cached prefix goes cold; once cold, shows `cold` and the tokens the next request will re-cache |
 
-> `pr`, `agent`, and `effort` need a recent Claude Code (approx v2.1.200+). On older versions those stdin fields are absent and the segments hide automatically.
+> `pr`, `agent`, and `effort` need a recent Claude Code (approx v2.1.200+); `prompt-cache` needs v2.1.251+ and appears after the first API response. On older versions those stdin fields are absent and the segments hide automatically.
 >
 > The `git` segment reflects each session's own `current_dir`, so concurrent sessions in different directories or worktrees show their own branch. Two sessions sharing one directory still share one HEAD — use worktrees for per-session branches.
 

@@ -55,6 +55,8 @@ const SEGMENT_PRIORITY: Record<string, number> = {
   'effort': 9,
   'pr': 10,
   'agent': 11,
+  'fast': 12,
+  'prompt-cache': 13,
 };
 
 function fitToWidth(segments: RenderedSegment[], maxWidth: number, sepWidth: number): RenderedSegment[] {

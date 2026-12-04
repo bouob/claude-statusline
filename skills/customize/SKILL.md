@@ -40,11 +40,11 @@ Read valid themes, separators, bar styles, color keys, and segment names from th
 
 Color format: `#RGB` or `#RRGGBB` (hex). Validate with `/^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/`.
 
-## Segments (12)
+## Segments (14)
 
-`model`, `context-bar`, `session`, `git`, `project`, `worktree`, `rate-limit`, `promotion`, `status`, `pr`, `agent`, `effort`
+`model`, `context-bar`, `session`, `git`, `project`, `worktree`, `rate-limit`, `promotion`, `status`, `pr`, `agent`, `effort`, `fast`, `prompt-cache`
 
-`pr`, `agent`, and `effort` render only when their stdin field is present (recent Claude Code, approx v2.1.200+).
+`pr`, `agent`, `effort`, `fast`, and `prompt-cache` render only when their stdin field is present (recent Claude Code, approx v2.1.200+; `prompt-cache` v2.1.251+).
 
 Each segment supports `enabled: boolean`. Some have additional sub-options:
 
@@ -55,6 +55,7 @@ Each segment supports `enabled: boolean`. Some have additional sub-options:
 | `rate-limit` | `cacheSeconds`, `showFiveHour`, `showSevenDay`, `showResetTime`, `showBar`, `barWidth`, `barStyle`, `rainbow` |
 | `status` | `cacheTtlSeconds` |
 | `effort` | `showThinking` |
+| `prompt-cache` | `showHitRatio`, `showExpiry` |
 
 ## Rainbow behavior
 

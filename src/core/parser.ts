@@ -1,5 +1,5 @@
 import { basename } from 'node:path';
-import type { StatusData } from '../types.js';
+import type { StatusData, RateLimitWindow, PromptCache } from '../types.js';
 
 /** Parse real Claude Code stdin JSON into normalized StatusData */
 export function parseInput(raw: string): StatusData | null {
@@ -50,20 +50,50 @@ export function parseInput(raw: string): StatusData | null {
             reviewState: typeof d.pr.review_state === 'string' ? d.pr.review_state : undefined,
           }
         : undefined,
-      rateLimits: d.rate_limits?.five_hour || d.rate_limits?.seven_day
-        ? {
-            fiveHour: {
-              usedPercentage: Number(d.rate_limits?.five_hour?.used_percentage ?? 0),
-              resetsAt: d.rate_limits?.five_hour?.resets_at ?? null,
-            },
-            sevenDay: {
-              usedPercentage: Number(d.rate_limits?.seven_day?.used_percentage ?? 0),
-              resetsAt: d.rate_limits?.seven_day?.resets_at ?? null,
-            },
-          }
-        : undefined,
+      fastMode: typeof d.fast_mode === 'boolean' ? d.fast_mode : undefined,
+      promptCache: parsePromptCache(d.prompt_cache),
+      rateLimits: parseRateLimits(d.rate_limits),
     };
   } catch {
     return null;
   }
+}
+
+function numOrNull(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+// Present after the main conversation's first API response (CC 2.1.251+).
+function parsePromptCache(pc: unknown): PromptCache | undefined {
+  if (!pc || typeof pc !== 'object') return undefined;
+  const p = pc as Record<string, unknown>;
+  return {
+    warm: p.warm === true,
+    cachingObserved: p.caching_observed === true,
+    expiresAt: numOrNull(p.expires_at),
+    hitRatio: numOrNull(p.hit_ratio),
+    recacheTokensIfCold: numOrNull(p.recache_tokens_if_cold),
+  };
+}
+
+function parseWindow(w: unknown): RateLimitWindow | undefined {
+  if (!w || typeof w !== 'object') return undefined;
+  const win = w as { used_percentage?: unknown; resets_at?: unknown };
+  if (win.used_percentage == null) return undefined;
+  const pct = Number(win.used_percentage);
+  if (!Number.isFinite(pct)) return undefined;
+  const reset = win.resets_at;
+  return {
+    usedPercentage: pct,
+    resetsAt: typeof reset === 'number' || typeof reset === 'string' ? reset : null,
+  };
+}
+
+function parseRateLimits(rl: unknown): StatusData['rateLimits'] {
+  if (!rl || typeof rl !== 'object') return undefined;
+  const r = rl as { five_hour?: unknown; seven_day?: unknown };
+  const fiveHour = parseWindow(r.five_hour);
+  const sevenDay = parseWindow(r.seven_day);
+  if (!fiveHour && !sevenDay) return undefined;
+  return { fiveHour, sevenDay };
 }
