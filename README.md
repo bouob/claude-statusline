@@ -8,7 +8,7 @@ Zero-dependency statusline for [Claude Code](https://code.claude.com/) with cond
 
 ## Features
 
-- **Rate Limit Monitoring** — 5-hour and 7-day quota usage with mini progress bars and reset countdown (native stdin on Claude Code 2.1.80+, OAuth fallback for older versions)
+- **Rate Limit Monitoring** — 5-hour and 7-day quota usage with mini progress bars and reset countdown (native stdin on Claude Code 2.1.80+, OAuth fallback when that data is missing)
 - **Conditional Rainbow** — Progress bar automatically shifts to rainbow gradient at high context usage
 - **10 Themes** — default, rainbow, nord, catppuccin, dracula, gruvbox, tokyo-night, solarized, one-dark, monokai
 - **12 Segments** — model, context bar, session (duration + cost), git, project, worktree, rate limit, promotion, status, PR review state, agent, effort
@@ -17,7 +17,6 @@ Zero-dependency statusline for [Claude Code](https://code.claude.com/) with cond
 - **18 Custom Colors** — Override any color with hex values
 - **Responsive Layout** — Auto-hide low-priority segments when terminal is narrow
 - **Natural Language Config** — Configure via `/claude-statusline:customize dracula + dot + powerline`
-- **Promotion Segment** — Temporary: shows 1x/2x context multiplier and peak/off-peak countdown during active promotions
 
 ## Prerequisites
 
@@ -249,6 +248,26 @@ Priority: `colors` field > theme definition > defaults.
 > `pr`, `agent`, and `effort` need a recent Claude Code (approx v2.1.200+). On older versions those stdin fields are absent and the segments hide automatically.
 >
 > The `git` segment reflects each session's own `current_dir`, so concurrent sessions in different directories or worktrees show their own branch. Two sessions sharing one directory still share one HEAD — use worktrees for per-session branches.
+
+## Data Access
+
+| What | When | Why |
+|------|------|-----|
+| Writes `~/.claude/settings.json` | When you run setup, and at session start if the installed plugin version changed | Registers the `statusLine` command and keeps its path current |
+| Deletes older cached copies of this plugin | At session start | Only the latest version is used |
+| Reads your Claude Code login token (`~/.claude/.credentials.json`, or the macOS Keychain) | Only when Claude Code sends no rate-limit data, for example on older versions or before a session's first response | Fetches quota usage from `api.anthropic.com`, the only place the token is sent |
+| Requests `status.claude.com` | At most every 5 minutes by default | Shows service incidents |
+
+Usage and status responses are cached in your temp directory. To turn off both requests, and the token read, disable the two segments:
+
+```json
+{
+  "segments": {
+    "rate-limit": { "enabled": false },
+    "status": { "enabled": false }
+  }
+}
+```
 
 ## Uninstall
 

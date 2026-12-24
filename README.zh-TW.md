@@ -8,7 +8,7 @@
 
 ## 功能特色
 
-- **速率限制監控** — 5 小時 / 7 天配額用量，含 mini 進度條與重置倒數（Claude Code 2.1.80+ 原生 stdin，舊版 OAuth 降級）
+- **速率限制監控** — 5 小時 / 7 天配額用量，含 mini 進度條與重置倒數（Claude Code 2.1.80+ 原生 stdin，沒有資料時改用 OAuth）
 - **條件式彩虹** — 進度條在高 context 使用率時自動切換為彩虹漸層
 - **10 種主題** — default、rainbow、nord、catppuccin、dracula、gruvbox、tokyo-night、solarized、one-dark、monokai
 - **12 個段落** — 模型、context 進度條、session（時長 + 費用）、git、專案、worktree、速率限制、promotion、status、PR 審查狀態、agent、effort
@@ -17,7 +17,6 @@
 - **18 個自訂顏色** — 以 hex 值覆寫任意色彩
 - **自適應排版** — 終端寬度不足時自動隱藏低優先級段落
 - **自然語言設定** — 透過 `/claude-statusline:customize dracula + dot + powerline` 直接設定
-- **促銷段落** — 限時功能：在促銷活動期間顯示 1x/2x context 倍率與尖峰/離峰倒數
 
 ## 前置需求
 
@@ -249,6 +248,26 @@ node scripts/setup.js
 > `pr`、`agent`、`effort` 需要較新版 Claude Code（約 v2.1.200+）。舊版沒有這些 stdin 欄位，段落會自動隱藏。
 >
 > `git` 段落反映各 session 自己的 `current_dir`，因此不同目錄或 worktree 的並行 session 會各自顯示正確分支。若兩個 session 共用同一目錄，該目錄仍只有一個 HEAD — 想讓每個 session 有自己的分支請使用 worktree。
+
+## 會存取的資料
+
+| 動作 | 時機 | 用途 |
+|------|------|------|
+| 寫入 `~/.claude/settings.json` | 執行 setup 時；外掛版本更新後的 session 啟動時 | 註冊 `statusLine` 指令，並更新它的路徑 |
+| 刪除這個外掛的舊版快取 | session 啟動時 | 只會用到最新版 |
+| 讀取 Claude Code 登入憑證（`~/.claude/.credentials.json`，macOS 為鑰匙圈） | 只在 Claude Code 沒有提供配額資料時，例如舊版，或 session 還沒收到第一次回應 | 向 `api.anthropic.com` 查詢配額用量，憑證只會送到這裡 |
+| 連線到 `status.claude.com` | 預設最多每 5 分鐘一次 | 顯示服務異常 |
+
+配額與服務狀態會快取在系統暫存目錄。停用下面兩個段落，就不會連線，也不會讀取憑證：
+
+```json
+{
+  "segments": {
+    "rate-limit": { "enabled": false },
+    "status": { "enabled": false }
+  }
+}
+```
 
 ## 解除安裝
 
