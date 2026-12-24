@@ -253,10 +253,11 @@ node scripts/setup.js
 
 | 動作 | 時機 | 用途 |
 |------|------|------|
-| 寫入 `~/.claude/settings.json` | 執行 setup 時；外掛版本更新後的 session 啟動時 | 註冊 `statusLine` 指令，並更新它的路徑 |
+| 寫入 `~/.claude/settings.json` | 執行 setup 時；session 啟動時，若這個外掛的 `statusLine` 指令與最新安裝版本的不同 | 註冊指令並更新路徑，自行加上的參數會被取代。檔案不是有效的 JSON 時，setup 會先存一份 `settings.json.backup`，再建立新檔 |
 | 刪除這個外掛的舊版快取 | session 啟動時 | 只會用到最新版 |
-| 讀取 Claude Code 登入憑證（`~/.claude/.credentials.json`，macOS 為鑰匙圈） | 只在 Claude Code 沒有提供配額資料時，例如舊版，或 session 還沒收到第一次回應 | 向 `api.anthropic.com` 查詢配額用量，憑證只會送到這裡 |
-| 連線到 `status.claude.com` | 預設最多每 5 分鐘一次 | 顯示服務異常 |
+| 讀取 Claude Code 登入憑證（`~/.claude/.credentials.json`，macOS 為鑰匙圈） | 只在 Claude Code 沒有提供配額資料時，例如舊版，或 session 還沒收到第一次回應。查詢失敗時，下次重繪會再試 | 向 `api.anthropic.com` 查詢配額用量，憑證只會送到這裡 |
+| 連線到 `status.claude.com` | 預設最多每 5 分鐘一次。失敗時，下次重繪會再試 | 顯示服務異常 |
+| 讀取自己的設定檔，並在 session 目錄執行 `git` | 每次重繪 | 套用設定、顯示分支 |
 
 配額與服務狀態會快取在系統暫存目錄。停用下面兩個段落，就不會連線，也不會讀取憑證：
 

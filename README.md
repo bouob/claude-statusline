@@ -253,10 +253,11 @@ Priority: `colors` field > theme definition > defaults.
 
 | What | When | Why |
 |------|------|-----|
-| Writes `~/.claude/settings.json` | When you run setup, and at session start if the installed plugin version changed | Registers the `statusLine` command and keeps its path current |
+| Writes `~/.claude/settings.json` | When you run setup, and at session start if this plugin's `statusLine` command differs from the one for the latest installed version | Registers the command and keeps its path current. Custom arguments are replaced. If the file is not valid JSON, setup saves a `settings.json.backup` copy and starts a new file |
 | Deletes older cached copies of this plugin | At session start | Only the latest version is used |
-| Reads your Claude Code login token (`~/.claude/.credentials.json`, or the macOS Keychain) | Only when Claude Code sends no rate-limit data, for example on older versions or before a session's first response | Fetches quota usage from `api.anthropic.com`, the only place the token is sent |
-| Requests `status.claude.com` | At most every 5 minutes by default | Shows service incidents |
+| Reads your Claude Code login token (`~/.claude/.credentials.json`, or the macOS Keychain) | Only when Claude Code sends no rate-limit data, for example on older versions or before a session's first response. Failed lookups are retried on the next refresh | Fetches quota usage from `api.anthropic.com`, the only place the token is sent |
+| Requests `status.claude.com` | Every 5 minutes at most by default. Failed requests are retried on the next refresh | Shows service incidents |
+| Reads its own config files and runs `git` in the session directory | On every refresh | Applies your settings and shows the branch |
 
 Usage and status responses are cached in your temp directory. To turn off both requests, and the token read, disable the two segments:
 
