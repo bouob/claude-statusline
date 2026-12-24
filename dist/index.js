@@ -538,13 +538,16 @@ function fetchUsage(token) {
       "--max-time",
       "3",
       "https://api.anthropic.com/api/oauth/usage",
+      // Read from stdin: argv is visible to other processes, so the token must not be in it.
       "-H",
-      `Authorization: Bearer ${token}`,
+      "@-",
       "-H",
       "anthropic-beta: oauth-2025-04-20",
       "-H",
       "Content-Type: application/json"
     ], {
+      input: `Authorization: Bearer ${token}
+`,
       encoding: "utf-8",
       timeout: 4e3,
       stdio: ["pipe", "pipe", "pipe"]
