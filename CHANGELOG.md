@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.26.3](https://github.com/bouob/claude-statusline/compare/v0.26.2...v0.26.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **statusline:** make customize work from the marketplace install ([dbb2d4b](https://github.com/bouob/claude-statusline/commit/dbb2d4bfb5eeb5d20136c6aac2e9014ffd34caa4))
+* **statusline:** make customize work from the marketplace install ([5076591](https://github.com/bouob/claude-statusline/commit/5076591764fc10683c63faa677feeced08298e2e))
+
 ## [0.26.2](https://github.com/bouob/claude-statusline/compare/v0.26.1...v0.26.2) (2026-09-24)
 
 
