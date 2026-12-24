@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.26.4](https://github.com/bouob/claude-statusline/compare/v0.26.3...v0.26.4) (2026-12-24)
+
+
+### Bug Fixes
+
+* keep the OAuth token out of curl arguments ([9971d6b](https://github.com/bouob/claude-statusline/commit/9971d6bdca40944516dc913680f3122fe9784c1d))
+* keep the OAuth token out of curl arguments ([64c5c71](https://github.com/bouob/claude-statusline/commit/64c5c71d58c4975a1abf8d4985d0f0144c4720d1))
+
 ## [0.26.3](https://github.com/bouob/claude-statusline/compare/v0.26.2...v0.26.3) (2026-12-23)
 
 
