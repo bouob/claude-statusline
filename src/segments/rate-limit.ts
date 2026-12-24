@@ -87,10 +87,12 @@ function fetchUsage(token: string): RateLimitData | null {
     const result = execFileSync('curl', [
       '-s', '--max-time', '3',
       'https://api.anthropic.com/api/oauth/usage',
-      '-H', `Authorization: Bearer ${token}`,
+      // Read from stdin: argv is visible to other processes, so the token must not be in it.
+      '-H', '@-',
       '-H', 'anthropic-beta: oauth-2025-04-20',
       '-H', 'Content-Type: application/json',
     ], {
+      input: `Authorization: Bearer ${token}\n`,
       encoding: 'utf-8',
       timeout: 4000,
       stdio: ['pipe', 'pipe', 'pipe'],
